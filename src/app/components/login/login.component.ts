@@ -12,10 +12,8 @@ import { AuthService } from '../../services/auth.service';
   styleUrl: './login.component.scss'
 })
 export class LoginComponent {
-  loginMode: 'username' | 'pin' = 'username';
-  username = '';
+  email = '';
   password = '';
-  pin = '';
   error = '';
   loading = false;
   logoError = false;
@@ -29,32 +27,17 @@ export class LoginComponent {
     }
   }
 
-  switchMode(mode: 'username' | 'pin') {
-    this.loginMode = mode;
-    this.error = '';
-    this.username = '';
-    this.password = '';
-    this.pin = '';
-  }
-
   async login() {
     this.error = '';
     this.loading = true;
 
     try {
-      let success = false;
-      if (this.loginMode === 'username') {
-        success = await this.authService.login(this.username, this.password);
-      } else {
-        success = await this.authService.loginWithPin(this.pin);
-      }
+      const success = await this.authService.login(this.email, this.password);
 
       if (success) {
         this.router.navigate(['/dashboard']);
       } else {
-        this.error = this.loginMode === 'username' 
-          ? 'Invalid username or password' 
-          : 'Invalid PIN';
+        this.error = 'Invalid email or password';
       }
     } catch (error) {
       this.error = 'Login failed. Please try again.';

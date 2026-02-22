@@ -29,6 +29,7 @@ export class PosComponent implements OnInit {
   scanning = false;
   barcodeBuffer = '';
   lastScanTime = 0;
+  private scanTimer: ReturnType<typeof setTimeout> | null = null;
 
   paymentMethods = ['Cash', 'Bank', 'JazzCash', 'EasyPaisa'];
 
@@ -64,24 +65,23 @@ export class PosComponent implements OnInit {
 
   async handleBarcodeInput() {
     const now = Date.now();
-    
-    // If time since last scan is > 100ms, treat as new scan
-    if (now - this.lastScanTime > 100) {
-      this.barcodeBuffer = '';
-    }
-    
-    this.barcodeBuffer += this.barcode;
     this.lastScanTime = now;
+    this.barcodeBuffer = this.barcode;
+
+    if (this.scanTimer) {
+      clearTimeout(this.scanTimer);
+    }
 
     // Wait a bit to see if more input comes (barcode scanners send quickly)
-    setTimeout(async () => {
-      if (this.barcodeBuffer.length > 0) {
-        await this.scanBarcode(this.barcodeBuffer);
-        this.barcodeBuffer = '';
+    this.scanTimer = setTimeout(async () => {
+      const value = this.barcodeBuffer.trim();
+      if (value.length > 0) {
+        await this.scanBarcode(value);
       }
-    }, 150);
-
-    this.barcode = '';
+      this.barcodeBuffer = '';
+      this.barcode = '';
+      this.scanTimer = null;
+    }, 200);
   }
 
   async scanBarcode(barcode: string) {

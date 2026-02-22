@@ -1,0 +1,48 @@
+.global-loader {
+  position: fixed;
+  inset: 0;
+  background: rgba(17, 17, 17, 0.4);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+}
+
+.loader-card {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 24px 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.25);
+}
+
+.loader-logo {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  animation: loader-pulse 1.4s ease-in-out infinite;
+}
+
+.loader-text {
+  font-weight: 600;
+  color: #1f2937;
+}
+
+@keyframes loader-pulse {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.95);
+    opacity: 0.7;
+  }
+}

@@ -3,6 +3,42 @@ const path = require('path');
 const initSqlJs = require('sql.js');
 const fs = require('fs');
 
+// Ignore EPIPE on closed stdout/stderr (Electron can detach console on Windows)
+if (process.stdout && process.stdout.on) {
+  process.stdout.on('error', (err) => {
+    if (err && err.code === 'EPIPE') return;
+    throw err;
+  });
+}
+if (process.stderr && process.stderr.on) {
+  process.stderr.on('error', (err) => {
+    if (err && err.code === 'EPIPE') return;
+    throw err;
+  });
+}
+
+// Guard against EPIPE when stdout/stderr are closed (can happen in packaged apps)
+const originalConsole = {
+  log: console.log.bind(console),
+  error: console.error.bind(console),
+  warn: console.warn.bind(console)
+};
+
+function safeConsole(method) {
+  return (...args) => {
+    try {
+      originalConsole[method](...args);
+    } catch (err) {
+      if (err && err.code === 'EPIPE') return;
+      throw err;
+    }
+  };
+}
+
+console.log = safeConsole('log');
+console.error = safeConsole('error');
+console.warn = safeConsole('warn');
+
 let mainWindow;
 let db = null;
 let dbInitialized = false;
@@ -44,9 +80,17 @@ async function initDatabase() {
         username TEXT UNIQUE NOT NULL,
         password TEXT NOT NULL,
         pin TEXT,
-        auto_login INTEGER DEFAULT 0
+        auto_login INTEGER DEFAULT 0,
+        role TEXT DEFAULT 'staff'
       );
     `);
+
+    // Add role column for existing databases (SQLite doesn't support IF NOT EXISTS)
+    try {
+      db.run(`ALTER TABLE users ADD COLUMN role TEXT DEFAULT 'staff'`);
+    } catch (e) {
+      // Ignore if column already exists
+    }
     
     db.run(`
       CREATE TABLE IF NOT EXISTS products (
@@ -131,13 +175,20 @@ async function initDatabase() {
     
     console.log('Admin user exists check:', adminExists);
     if (!adminExists) {
-      const insertStmt = db.prepare('INSERT INTO users (username, password, pin) VALUES (?, ?, ?)');
-      insertStmt.bind(['admin', 'admin123', '1234']);
+      const insertStmt = db.prepare('INSERT INTO users (username, password, pin, role) VALUES (?, ?, ?, ?)');
+      insertStmt.bind(['admin', 'admin123', '1234', 'admin']);
       insertStmt.step();
       insertStmt.free();
       console.log('Admin user created');
     } else {
       console.log('Admin user already exists');
+    }
+
+    // Ensure existing admin has role set
+    try {
+      db.run(`UPDATE users SET role = 'admin' WHERE username = 'admin'`);
+    } catch (e) {
+      // Ignore
     }
     
     // Verify admin user was created
@@ -153,9 +204,12 @@ async function initDatabase() {
     // Insert default settings
     const settings = [
       ['shop_name', 'Mobile Shop'],
+      ['shop_address', ''],
+      ['shop_phone', ''],
       ['currency', 'PKR'],
       ['tax_enabled', '0'],
-      ['tax_rate', '0']
+      ['tax_rate', '0'],
+      ['admin_email', '']
     ];
     
     for (const [key, value] of settings) {

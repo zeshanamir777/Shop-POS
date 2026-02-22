@@ -45,3 +45,5 @@ Thumbs.db
 /dist_electron
 *.db
 *.db-journal
+
+.env

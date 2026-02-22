@@ -8,7 +8,7 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "electron": "electron .",
+    "electron": "powershell -NoProfile -Command \"$env:ELECTRON_RUN_AS_NODE=$null; electron .\"",
     "electron:dev": "ng build && electron .",
     "electron:build": "ng build --configuration production && electron-builder",
     "postinstall": "electron-builder install-app-deps || @electron/rebuild"
@@ -23,6 +23,7 @@
     "@angular/platform-browser": "^17.3.0",
     "@angular/platform-browser-dynamic": "^17.3.0",
     "@angular/router": "^17.3.0",
+    "@supabase/supabase-js": "^2.49.1",
     "rxjs": "~7.8.0",
     "sql.js": "^1.13.0",
     "tslib": "^2.3.0",

@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { LoadingService } from './loading.service';
 
 declare global {
   interface Window {
@@ -17,12 +18,15 @@ declare global {
 export class DatabaseService {
   private isElectron = typeof window !== 'undefined' && window.electronAPI !== undefined;
 
+  constructor(private loadingService: LoadingService) {}
+
   async query(query: string, params: any[] = [], retries: number = 15): Promise<any> {
     if (!this.isElectron) {
       console.error('Database service only works in Electron environment');
       return { success: false, error: 'Not in Electron environment', data: [] };
     }
     try {
+      this.loadingService.start();
       let result = await window.electronAPI!.dbQuery(query, params);
       
       // If database not initialized, retry with longer wait
@@ -36,6 +40,8 @@ export class DatabaseService {
     } catch (error) {
       console.error('Database query error:', error);
       return { success: false, error: error instanceof Error ? error.message : 'Unknown error', data: [] };
+    } finally {
+      this.loadingService.stop();
     }
   }
 
@@ -43,20 +49,35 @@ export class DatabaseService {
     if (!this.isElectron) {
       throw new Error('Database service only works in Electron environment');
     }
-    return await window.electronAPI!.dbExec(query);
+    this.loadingService.start();
+    try {
+      return await window.electronAPI!.dbExec(query);
+    } finally {
+      this.loadingService.stop();
+    }
   }
 
   async backupDatabase(): Promise<any> {
     if (!this.isElectron) {
       throw new Error('Database service only works in Electron environment');
     }
-    return await window.electronAPI!.backupDatabase();
+    this.loadingService.start();
+    try {
+      return await window.electronAPI!.backupDatabase();
+    } finally {
+      this.loadingService.stop();
+    }
   }
 
   async restoreDatabase(path: string): Promise<any> {
     if (!this.isElectron) {
       throw new Error('Database service only works in Electron environment');
     }
-    return await window.electronAPI!.restoreDatabase(path);
+    this.loadingService.start();
+    try {
+      return await window.electronAPI!.restoreDatabase(path);
+    } finally {
+      this.loadingService.stop();
+    }
   }
 }

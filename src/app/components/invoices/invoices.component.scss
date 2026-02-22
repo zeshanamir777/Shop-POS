@@ -1,0 +1,154 @@
+.invoice-card {
+  background: #f9f9f9;
+  border: 1px solid #e5e5e5;
+}
+
+.invoice-header {
+  background: linear-gradient(135deg, #c62828, #b71c1c);
+  color: #fff;
+  padding: 28px 32px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.invoice-logo img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+}
+
+.invoice-title {
+  font-weight: 800;
+  letter-spacing: 1px;
+  font-size: 24px;
+}
+
+.invoice-body {
+  padding: 24px 32px 16px 32px;
+  background: #f3f3f3;
+}
+
+.invoice-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 18px;
+}
+
+.invoice-label {
+  display: inline-block;
+  background: #c62828;
+  color: #fff;
+  font-weight: 700;
+  font-size: 11px;
+  padding: 3px 6px;
+  border-radius: 3px;
+  margin-bottom: 6px;
+}
+
+.invoice-customer {
+  font-size: 16px;
+  font-weight: 600;
+  color: #333;
+}
+
+.invoice-meta {
+  text-align: right;
+  font-size: 13px;
+  color: #333;
+}
+
+.invoice-meta-label {
+  color: #c62828;
+  font-weight: 700;
+  margin-right: 6px;
+}
+
+.invoice-table {
+  border-top: 2px solid #c62828;
+  border-bottom: 2px solid #c62828;
+  margin-top: 10px;
+}
+
+.invoice-table-head,
+.invoice-table-row {
+  display: grid;
+  grid-template-columns: 1.5fr 0.4fr 0.8fr 0.8fr;
+  padding: 10px 0;
+  column-gap: 8px;
+}
+
+.invoice-table-head {
+  color: #c62828;
+  font-weight: 700;
+  font-size: 12px;
+  border-bottom: 1px solid #c62828;
+}
+
+.invoice-table-row {
+  color: #333;
+  font-size: 13px;
+  border-bottom: 1px solid #e2e2e2;
+}
+
+.col-qty {
+  text-align: center;
+}
+
+.col-price,
+.col-total {
+  text-align: right;
+}
+
+.invoice-summary {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.summary-line {
+  display: flex;
+  gap: 16px;
+  min-width: 220px;
+  justify-content: space-between;
+  color: #333;
+}
+
+.summary-discount {
+  color: #c62828;
+}
+
+.summary-total {
+  margin-top: 4px;
+  text-align: right;
+  color: #c62828;
+  font-weight: 800;
+}
+
+.summary-amount {
+  font-size: 18px;
+}
+
+.invoice-thanks {
+  text-align: center;
+  font-weight: 700;
+  color: #333;
+  margin: 20px 0 6px;
+}
+
+.invoice-footer {
+  background: #c62828;
+  color: #fff;
+  padding: 16px 32px;
+  font-size: 12px;
+}
+
+.footer-title {
+  font-weight: 700;
+  margin-bottom: 4px;
+}

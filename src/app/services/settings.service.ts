@@ -1,31 +1,57 @@
 import { Injectable } from '@angular/core';
-import { DatabaseService } from './database.service';
+import { SupabaseService } from './supabase.service';
+import { ShopService } from './shop.service';
 
 @Injectable({
   providedIn: 'root'
 })
 export class SettingsService {
-  constructor(private db: DatabaseService) {}
+  constructor(
+    private supabaseService: SupabaseService,
+    private shopService: ShopService
+  ) {}
+
+  private getShopId(): string | null {
+    return this.shopService.getActiveShopId();
+  }
 
   async getSetting(key: string): Promise<string | null> {
-    const result = await this.db.query('SELECT value FROM settings WHERE key = ?', [key]);
-    return result.success && result.data.length > 0 ? result.data[0].value : null;
+    const shopId = this.getShopId();
+    if (!shopId) return null;
+    const client = this.supabaseService.getClient();
+    const { data, error } = await client
+      .from('settings')
+      .select('value')
+      .eq('shop_id', shopId)
+      .eq('key', key)
+      .single();
+    if (error) return null;
+    return data?.value ?? null;
   }
 
   async setSetting(key: string, value: string): Promise<boolean> {
-    const result = await this.db.query(
-      'INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)',
-      [key, value]
-    );
-    return result.success;
+    const shopId = this.getShopId();
+    if (!shopId) return false;
+    const client = this.supabaseService.getClient();
+    const { error } = await client.from('settings').upsert({
+      shop_id: shopId,
+      key,
+      value
+    }, { onConflict: 'shop_id,key' });
+    return !error;
   }
 
   async getAllSettings(): Promise<Record<string, string>> {
-    const result = await this.db.query('SELECT key, value FROM settings');
-    if (!result.success) return {};
-    
+    const shopId = this.getShopId();
+    if (!shopId) return {};
+    const client = this.supabaseService.getClient();
+    const { data, error } = await client
+      .from('settings')
+      .select('key, value')
+      .eq('shop_id', shopId);
+    if (error || !data) return {};
     const settings: Record<string, string> = {};
-    result.data.forEach((row: any) => {
+    data.forEach((row: any) => {
       settings[row.key] = row.value;
     });
     return settings;
@@ -33,6 +59,14 @@ export class SettingsService {
 
   async getShopName(): Promise<string> {
     return (await this.getSetting('shop_name')) || 'Mobile Shop';
+  }
+
+  async getShopAddress(): Promise<string> {
+    return (await this.getSetting('shop_address')) || '';
+  }
+
+  async getShopPhone(): Promise<string> {
+    return (await this.getSetting('shop_phone')) || '';
   }
 
   async getCurrency(): Promise<string> {
@@ -48,5 +82,8 @@ export class SettingsService {
     const value = await this.getSetting('tax_rate');
     return value ? parseFloat(value) : 0;
   }
-}
 
+  async getAdminEmail(): Promise<string> {
+    return (await this.getSetting('admin_email')) || '';
+  }
+}

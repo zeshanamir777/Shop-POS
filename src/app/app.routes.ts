@@ -6,11 +6,13 @@ import { PosComponent } from './components/pos/pos.component';
 import { ProductsComponent } from './components/products/products.component';
 import { CustomersComponent } from './components/customers/customers.component';
 import { ExpensesComponent } from './components/expenses/expenses.component';
+import { InvoicesComponent } from './components/invoices/invoices.component';
 import { ReportsComponent } from './components/reports/reports.component';
 import { SettingsComponent } from './components/settings/settings.component';
 import { inject } from '@angular/core';
 import { AuthService } from './services/auth.service';
 import { Router } from '@angular/router';
+import { ShopService } from './services/shop.service';
 
 const authGuard = () => {
   const authService = inject(AuthService);
@@ -20,6 +22,16 @@ const authGuard = () => {
     return true;
   }
   return router.parseUrl('/login');
+};
+
+const adminGuard = () => {
+  const authService = inject(AuthService);
+  const router = inject(Router);
+  const shopService = inject(ShopService);
+  if (authService.isLoggedIn() && (authService.isAdmin() || !shopService.getActiveShopId())) {
+    return true;
+  }
+  return router.parseUrl('/dashboard');
 };
 
 export const routes: Routes = [
@@ -58,12 +70,17 @@ export const routes: Routes = [
         component: ExpensesComponent
       },
       {
+        path: 'invoices',
+        component: InvoicesComponent
+      },
+      {
         path: 'reports',
         component: ReportsComponent
       },
       {
         path: 'settings',
-        component: SettingsComponent
+        component: SettingsComponent,
+        canActivate: [adminGuard]
       }
     ]
   },

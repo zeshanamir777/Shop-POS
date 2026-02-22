@@ -106,6 +106,46 @@ npm run electron:build
 
 This will create distributable packages for your platform.
 
+## Admin PIN Reset (Email)
+
+This feature uses a lightweight backend to send a one-time code by email.
+
+1. Configure the backend:
+```bash
+cd backend
+copy .env.example .env
+```
+Edit `.env` with your SMTP credentials and set `ADMIN_EMAIL`.
+
+2. Install and run the backend:
+```bash
+npm install
+npm start
+```
+
+3. In the app, go to **Settings** and set **Admin Email** to the same value as `ADMIN_EMAIL`.
+
+For local testing without email, set `SMTP_DISABLED=1` in `.env` and check the backend console for the code.
+
+## Supabase (Cloud Database)
+
+This app now supports Supabase for multi-shop cloud data.
+
+1. Create a Supabase project.
+2. Run the SQL in `supabase/schema.sql` in the Supabase SQL Editor.
+3. Set frontend keys in `src/environments/environment.ts`.
+4. In `backend/.env`, set:
+   - `SUPABASE_URL`
+   - `SUPABASE_SERVICE_ROLE_KEY`
+5. Install backend deps and run:
+```bash
+cd backend
+npm install
+npm start
+```
+
+The backend is required for admin user management (create/edit/delete users).
+
 ## Database
 
 The SQLite database is automatically created in the app's user data directory:

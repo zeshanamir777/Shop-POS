@@ -1,90 +1,136 @@
 import { Injectable } from '@angular/core';
-import { DatabaseService } from './database.service';
+import { SupabaseService } from './supabase.service';
+import { ShopService } from './shop.service';
 import { Product } from '../models/product.model';
 
 @Injectable({
   providedIn: 'root'
 })
 export class ProductService {
-  constructor(private db: DatabaseService) {}
+  constructor(
+    private supabaseService: SupabaseService,
+    private shopService: ShopService
+  ) {}
+
+  private getShopId(): string | null {
+    return this.shopService.getActiveShopId();
+  }
 
   async getAllProducts(): Promise<Product[]> {
-    const result = await this.db.query('SELECT * FROM products ORDER BY name');
-    return result.success ? result.data : [];
+    const shopId = this.getShopId();
+    if (!shopId) return [];
+    const client = this.supabaseService.getClient();
+    const { data, error } = await this.supabaseService.track(
+      client.from('products').select('*').eq('shop_id', shopId).order('name')
+    );
+    if (error) return [];
+    return data as Product[];
   }
 
   async getProductById(id: number): Promise<Product | null> {
-    const result = await this.db.query('SELECT * FROM products WHERE id = ?', [id]);
-    return result.success && result.data.length > 0 ? result.data[0] : null;
+    const shopId = this.getShopId();
+    if (!shopId) return null;
+    const client = this.supabaseService.getClient();
+    const { data, error } = await this.supabaseService.track(
+      client.from('products').select('*').eq('shop_id', shopId).eq('id', id).single()
+    );
+    if (error) return null;
+    return data as Product;
   }
 
   async getProductByBarcode(barcode: string): Promise<Product | null> {
-    const result = await this.db.query('SELECT * FROM products WHERE barcode = ?', [barcode]);
-    return result.success && result.data.length > 0 ? result.data[0] : null;
+    const shopId = this.getShopId();
+    if (!shopId) return null;
+    const client = this.supabaseService.getClient();
+    const { data, error } = await this.supabaseService.track(
+      client.from('products').select('*').eq('shop_id', shopId).eq('barcode', barcode).single()
+    );
+    if (error) return null;
+    return data as Product;
   }
 
   async addProduct(product: Product): Promise<boolean> {
-    const result = await this.db.query(
-      `INSERT INTO products (name, brand, category, purchase_price, selling_price, stock_quantity, barcode)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [
-        product.name,
-        product.brand || null,
-        product.category || null,
-        product.purchase_price,
-        product.selling_price,
-        product.stock_quantity || 0,
-        product.barcode || null
-      ]
+    const shopId = this.getShopId();
+    if (!shopId) return false;
+    const client = this.supabaseService.getClient();
+    const { error } = await this.supabaseService.track(
+      client.from('products').insert({
+        shop_id: shopId,
+        name: product.name,
+        brand: product.brand || null,
+        category: product.category || null,
+        purchase_price: product.purchase_price,
+        selling_price: product.selling_price,
+        stock_quantity: product.stock_quantity || 0,
+        barcode: product.barcode || null
+      })
     );
-    return result.success;
+    return !error;
   }
 
   async updateProduct(id: number, product: Product): Promise<boolean> {
-    const result = await this.db.query(
-      `UPDATE products SET name = ?, brand = ?, category = ?, purchase_price = ?, 
-       selling_price = ?, stock_quantity = ?, barcode = ?, updated_at = CURRENT_TIMESTAMP
-       WHERE id = ?`,
-      [
-        product.name,
-        product.brand || null,
-        product.category || null,
-        product.purchase_price,
-        product.selling_price,
-        product.stock_quantity,
-        product.barcode || null,
-        id
-      ]
+    const shopId = this.getShopId();
+    if (!shopId) return false;
+    const client = this.supabaseService.getClient();
+    const { error } = await this.supabaseService.track(
+      client.from('products').update({
+        name: product.name,
+        brand: product.brand || null,
+        category: product.category || null,
+        purchase_price: product.purchase_price,
+        selling_price: product.selling_price,
+        stock_quantity: product.stock_quantity,
+        barcode: product.barcode || null
+      }).eq('shop_id', shopId).eq('id', id)
     );
-    return result.success;
+    return !error;
   }
 
   async deleteProduct(id: number): Promise<boolean> {
-    const result = await this.db.query('DELETE FROM products WHERE id = ?', [id]);
-    return result.success;
+    const shopId = this.getShopId();
+    if (!shopId) return false;
+    const client = this.supabaseService.getClient();
+    const { error } = await this.supabaseService.track(
+      client.from('products').delete().eq('shop_id', shopId).eq('id', id)
+    );
+    return !error;
   }
 
   async updateStock(id: number, quantity: number): Promise<boolean> {
-    const result = await this.db.query(
-      'UPDATE products SET stock_quantity = stock_quantity - ? WHERE id = ?',
-      [quantity, id]
+    const shopId = this.getShopId();
+    if (!shopId) return false;
+    const client = this.supabaseService.getClient();
+    const { data, error } = await this.supabaseService.track(
+      client.from('products').select('stock_quantity').eq('shop_id', shopId).eq('id', id).single()
     );
-    return result.success;
+    if (error || !data) return false;
+    const newQty = (data.stock_quantity || 0) - quantity;
+    const { error: updateError } = await this.supabaseService.track(
+      client.from('products').update({ stock_quantity: newQty }).eq('shop_id', shopId).eq('id', id)
+    );
+    return !updateError;
   }
 
   async getLowStockProducts(threshold: number = 10): Promise<Product[]> {
-    const result = await this.db.query(
-      'SELECT * FROM products WHERE stock_quantity <= ? ORDER BY stock_quantity',
-      [threshold]
+    const shopId = this.getShopId();
+    if (!shopId) return [];
+    const client = this.supabaseService.getClient();
+    const { data, error } = await this.supabaseService.track(
+      client.from('products').select('*').eq('shop_id', shopId).lte('stock_quantity', threshold).order('stock_quantity')
     );
-    return result.success ? result.data : [];
+    if (error) return [];
+    return data as Product[];
   }
 
   async getOutOfStockProducts(): Promise<Product[]> {
-    const result = await this.db.query(
-      'SELECT * FROM products WHERE stock_quantity = 0 ORDER BY name'
+    const shopId = this.getShopId();
+    if (!shopId) return [];
+    const client = this.supabaseService.getClient();
+    const { data, error } = await this.supabaseService.track(
+      client.from('products').select('*').eq('shop_id', shopId).eq('stock_quantity', 0).order('name')
     );
-    return result.success ? result.data : [];
+    if (error) return [];
+    return data as Product[];
   }
 }
 

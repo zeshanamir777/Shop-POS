@@ -1,55 +1,99 @@
 import { Injectable } from '@angular/core';
-import { DatabaseService } from './database.service';
+import { SupabaseService } from './supabase.service';
+import { ShopService } from './shop.service';
 import { Customer } from '../models/customer.model';
 
 @Injectable({
   providedIn: 'root'
 })
 export class CustomerService {
-  constructor(private db: DatabaseService) {}
+  constructor(
+    private supabaseService: SupabaseService,
+    private shopService: ShopService
+  ) {}
+
+  private getShopId(): string | null {
+    return this.shopService.getActiveShopId();
+  }
 
   async getAllCustomers(): Promise<Customer[]> {
-    const result = await this.db.query('SELECT * FROM customers ORDER BY name');
-    return result.success ? result.data : [];
+    const shopId = this.getShopId();
+    if (!shopId) return [];
+    const client = this.supabaseService.getClient();
+    const { data, error } = await this.supabaseService.track(
+      client.from('customers').select('*').eq('shop_id', shopId).order('name')
+    );
+    if (error) return [];
+    return data as Customer[];
   }
 
   async getCustomerById(id: number): Promise<Customer | null> {
-    const result = await this.db.query('SELECT * FROM customers WHERE id = ?', [id]);
-    return result.success && result.data.length > 0 ? result.data[0] : null;
+    const shopId = this.getShopId();
+    if (!shopId) return null;
+    const client = this.supabaseService.getClient();
+    const { data, error } = await this.supabaseService.track(
+      client.from('customers').select('*').eq('shop_id', shopId).eq('id', id).single()
+    );
+    if (error) return null;
+    return data as Customer;
   }
 
   async addCustomer(customer: Customer): Promise<boolean> {
-    const result = await this.db.query(
-      'INSERT INTO customers (name, phone, credit_balance) VALUES (?, ?, ?)',
-      [customer.name, customer.phone || null, customer.credit_balance || 0]
+    const shopId = this.getShopId();
+    if (!shopId) return false;
+    const client = this.supabaseService.getClient();
+    const { error } = await this.supabaseService.track(
+      client.from('customers').insert({
+        shop_id: shopId,
+        name: customer.name,
+        phone: customer.phone || null,
+        credit_balance: customer.credit_balance || 0
+      })
     );
-    return result.success;
+    return !error;
   }
 
   async updateCustomer(id: number, customer: Customer): Promise<boolean> {
-    const result = await this.db.query(
-      'UPDATE customers SET name = ?, phone = ?, credit_balance = ? WHERE id = ?',
-      [customer.name, customer.phone || null, customer.credit_balance || 0, id]
+    const shopId = this.getShopId();
+    if (!shopId) return false;
+    const client = this.supabaseService.getClient();
+    const { error } = await this.supabaseService.track(
+      client.from('customers').update({
+        name: customer.name,
+        phone: customer.phone || null,
+        credit_balance: customer.credit_balance || 0
+      }).eq('shop_id', shopId).eq('id', id)
     );
-    return result.success;
+    return !error;
   }
 
   async deleteCustomer(id: number): Promise<boolean> {
-    const result = await this.db.query('DELETE FROM customers WHERE id = ?', [id]);
-    return result.success;
+    const shopId = this.getShopId();
+    if (!shopId) return false;
+    const client = this.supabaseService.getClient();
+    const { error } = await this.supabaseService.track(
+      client.from('customers').delete().eq('shop_id', shopId).eq('id', id)
+    );
+    return !error;
   }
 
   async getCustomerPurchases(customerId: number): Promise<any[]> {
-    const result = await this.db.query(
-      `SELECT s.*, COUNT(si.id) as item_count
-       FROM sales s
-       LEFT JOIN sale_items si ON s.id = si.sale_id
-       WHERE s.customer_id = ?
-       GROUP BY s.id
-       ORDER BY s.created_at DESC`,
-      [customerId]
+    const shopId = this.getShopId();
+    if (!shopId) return [];
+    const client = this.supabaseService.getClient();
+    const { data, error } = await this.supabaseService.track(
+      client
+        .from('sales')
+        .select('id, invoice_number, total_amount, created_at, sale_items(count)')
+        .eq('shop_id', shopId)
+        .eq('customer_id', customerId)
+        .order('created_at', { ascending: false })
     );
-    return result.success ? result.data : [];
+    if (error || !data) return [];
+    return data.map((row: any) => ({
+      ...row,
+      item_count: row.sale_items?.[0]?.count || 0
+    }));
   }
 }
 

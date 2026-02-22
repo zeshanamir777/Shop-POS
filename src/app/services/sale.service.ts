@@ -1,45 +1,69 @@
 import { Injectable } from '@angular/core';
-import { DatabaseService } from './database.service';
+import { SupabaseService } from './supabase.service';
+import { ShopService } from './shop.service';
 import { Sale, SaleItem, CartItem } from '../models/sale.model';
 
 @Injectable({
   providedIn: 'root'
 })
 export class SaleService {
-  constructor(private db: DatabaseService) {}
+  constructor(
+    private supabaseService: SupabaseService,
+    private shopService: ShopService
+  ) {}
+
+  private getShopId(): string | null {
+    return this.shopService.getActiveShopId();
+  }
 
   async createSale(sale: Sale, items: SaleItem[]): Promise<boolean> {
     try {
-      // Insert sale
-      const saleResult = await this.db.query(
-        `INSERT INTO sales (invoice_number, customer_id, total_amount, discount, payment_method, profit)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [
-          sale.invoice_number,
-          sale.customer_id || null,
-          sale.total_amount,
-          sale.discount || 0,
-          sale.payment_method,
-          sale.profit || 0
-        ]
+      const shopId = this.getShopId();
+      if (!shopId) return false;
+      const client = this.supabaseService.getClient();
+
+      const { data: saleData, error: saleError } = await this.supabaseService.track(
+        client
+          .from('sales')
+          .insert({
+            shop_id: shopId,
+            invoice_number: sale.invoice_number,
+            customer_id: sale.customer_id || null,
+            total_amount: sale.total_amount,
+            discount: sale.discount || 0,
+            payment_method: sale.payment_method,
+            profit: sale.profit || 0
+          })
+          .select('id')
+          .single()
       );
 
-      if (!saleResult.success) return false;
+      if (saleError || !saleData) return false;
+      const saleId = saleData.id;
 
-      const saleId = saleResult.data.lastInsertRowid;
+      const saleItems = items.map(item => ({
+        shop_id: shopId,
+        sale_id: saleId,
+        product_id: item.product_id,
+        quantity: item.quantity,
+        price: item.price,
+        total: item.total,
+        profit: item.profit || 0
+      }));
 
-      // Insert sale items and update stock
+      const { error: itemsError } = await this.supabaseService.track(
+        client.from('sale_items').insert(saleItems)
+      );
+      if (itemsError) return false;
+
       for (const item of items) {
-        await this.db.query(
-          `INSERT INTO sale_items (sale_id, product_id, quantity, price, total, profit)
-           VALUES (?, ?, ?, ?, ?, ?)`,
-          [saleId, item.product_id, item.quantity, item.price, item.total, item.profit || 0]
+        const { data: prod, error: prodError } = await this.supabaseService.track(
+          client.from('products').select('stock_quantity').eq('shop_id', shopId).eq('id', item.product_id).single()
         );
-
-        // Update product stock
-        await this.db.query(
-          'UPDATE products SET stock_quantity = stock_quantity - ? WHERE id = ?',
-          [item.quantity, item.product_id]
+        if (prodError || !prod) continue;
+        const newQty = (prod.stock_quantity || 0) - item.quantity;
+        await this.supabaseService.track(
+          client.from('products').update({ stock_quantity: newQty }).eq('shop_id', shopId).eq('id', item.product_id)
         );
       }
 
@@ -60,43 +84,105 @@ export class SaleService {
   }
 
   async getSalesByDate(date: string): Promise<Sale[]> {
-    const result = await this.db.query(
-      `SELECT * FROM sales WHERE DATE(created_at) = ? ORDER BY created_at DESC`,
-      [date]
+    const shopId = this.getShopId();
+    if (!shopId) return [];
+    const start = `${date}T00:00:00`;
+    const end = `${date}T23:59:59`;
+    const client = this.supabaseService.getClient();
+    const { data, error } = await this.supabaseService.track(
+      client
+        .from('sales')
+        .select('*')
+        .eq('shop_id', shopId)
+        .gte('created_at', start)
+        .lte('created_at', end)
+        .order('created_at', { ascending: false })
     );
-    return result.success ? result.data : [];
+    if (error) return [];
+    return data as Sale[];
   }
 
   async getSalesByMonth(year: number, month: number): Promise<Sale[]> {
-    const result = await this.db.query(
-      `SELECT * FROM sales WHERE strftime('%Y', created_at) = ? AND strftime('%m', created_at) = ?
-       ORDER BY created_at DESC`,
-      [year.toString(), month.toString().padStart(2, '0')]
+    const shopId = this.getShopId();
+    if (!shopId) return [];
+    const start = `${year}-${String(month).padStart(2, '0')}-01T00:00:00`;
+    const end = `${year}-${String(month).padStart(2, '0')}-31T23:59:59`;
+    const client = this.supabaseService.getClient();
+    const { data, error } = await this.supabaseService.track(
+      client
+        .from('sales')
+        .select('*')
+        .eq('shop_id', shopId)
+        .gte('created_at', start)
+        .lte('created_at', end)
+        .order('created_at', { ascending: false })
     );
-    return result.success ? result.data : [];
+    if (error) return [];
+    return data as Sale[];
+  }
+
+  async getSalesWithCustomerByDateRange(startDate: string, endDate: string): Promise<any[]> {
+    const shopId = this.getShopId();
+    if (!shopId) return [];
+    const start = `${startDate}T00:00:00`;
+    const end = `${endDate}T23:59:59`;
+    const client = this.supabaseService.getClient();
+    const { data, error } = await this.supabaseService.track(
+      client
+        .from('sales')
+        .select('*, customers(name), sale_items(count)')
+        .eq('shop_id', shopId)
+        .gte('created_at', start)
+        .lte('created_at', end)
+        .order('created_at', { ascending: false })
+    );
+    if (error || !data) return [];
+    return data.map((row: any) => ({
+      ...row,
+      customer_name: row.customers?.name || null,
+      item_count: row.sale_items?.[0]?.count || 0
+    }));
   }
 
   async getSaleById(id: number): Promise<Sale | null> {
-    const result = await this.db.query('SELECT * FROM sales WHERE id = ?', [id]);
-    return result.success && result.data.length > 0 ? result.data[0] : null;
+    const shopId = this.getShopId();
+    if (!shopId) return null;
+    const client = this.supabaseService.getClient();
+    const { data, error } = await this.supabaseService.track(
+      client.from('sales').select('*').eq('shop_id', shopId).eq('id', id).single()
+    );
+    if (error) return null;
+    return data as Sale;
   }
 
   async getSaleItems(saleId: number): Promise<SaleItem[]> {
-    const result = await this.db.query(
-      `SELECT si.*, p.name as product_name, p.barcode
-       FROM sale_items si
-       JOIN products p ON si.product_id = p.id
-       WHERE si.sale_id = ?`,
-      [saleId]
+    const shopId = this.getShopId();
+    if (!shopId) return [];
+    const client = this.supabaseService.getClient();
+    const { data, error } = await this.supabaseService.track(
+      client
+        .from('sale_items')
+        .select('*, products(name, barcode)')
+        .eq('shop_id', shopId)
+        .eq('sale_id', saleId)
     );
-    return result.success ? result.data : [];
+    if (error || !data) return [];
+    return data.map((row: any) => ({
+      ...row,
+      product_name: row.products?.name || '',
+      barcode: row.products?.barcode || null
+    })) as SaleItem[];
   }
 
   async getLastSale(): Promise<Sale | null> {
-    const result = await this.db.query(
-      'SELECT * FROM sales ORDER BY id DESC LIMIT 1'
+    const shopId = this.getShopId();
+    if (!shopId) return null;
+    const client = this.supabaseService.getClient();
+    const { data, error } = await this.supabaseService.track(
+      client.from('sales').select('*').eq('shop_id', shopId).order('id', { ascending: false }).limit(1)
     );
-    return result.success && result.data.length > 0 ? result.data[0] : null;
+    if (error || !data || data.length === 0) return null;
+    return data[0] as Sale;
   }
 
   calculateProfit(cartItems: CartItem[]): number {

@@ -1,71 +1,119 @@
 import { Injectable } from '@angular/core';
-import { DatabaseService } from './database.service';
+import { SupabaseService } from './supabase.service';
+import { ShopService } from './shop.service';
 import { Expense } from '../models/expense.model';
 
 @Injectable({
   providedIn: 'root'
 })
 export class ExpenseService {
-  constructor(private db: DatabaseService) {}
+  constructor(
+    private supabaseService: SupabaseService,
+    private shopService: ShopService
+  ) {}
+
+  private getShopId(): string | null {
+    return this.shopService.getActiveShopId();
+  }
 
   async getAllExpenses(): Promise<Expense[]> {
-    const result = await this.db.query('SELECT * FROM expenses ORDER BY date DESC, created_at DESC');
-    return result.success ? result.data : [];
+    const shopId = this.getShopId();
+    if (!shopId) return [];
+    const client = this.supabaseService.getClient();
+    const { data, error } = await this.supabaseService.track(
+      client.from('expenses').select('*').eq('shop_id', shopId).order('date', { ascending: false }).order('created_at', { ascending: false })
+    );
+    if (error) return [];
+    return data as Expense[];
   }
 
   async getExpensesByDate(date: string): Promise<Expense[]> {
-    const result = await this.db.query(
-      'SELECT * FROM expenses WHERE date = ? ORDER BY created_at DESC',
-      [date]
+    const shopId = this.getShopId();
+    if (!shopId) return [];
+    const client = this.supabaseService.getClient();
+    const { data, error } = await this.supabaseService.track(
+      client.from('expenses').select('*').eq('shop_id', shopId).eq('date', date).order('created_at', { ascending: false })
     );
-    return result.success ? result.data : [];
+    if (error) return [];
+    return data as Expense[];
   }
 
   async getExpensesByMonth(year: number, month: number): Promise<Expense[]> {
-    const result = await this.db.query(
-      `SELECT * FROM expenses WHERE strftime('%Y', date) = ? AND strftime('%m', date) = ?
-       ORDER BY date DESC`,
-      [year.toString(), month.toString().padStart(2, '0')]
+    const shopId = this.getShopId();
+    if (!shopId) return [];
+    const start = `${year}-${String(month).padStart(2, '0')}-01`;
+    const end = `${year}-${String(month).padStart(2, '0')}-31`;
+    const client = this.supabaseService.getClient();
+    const { data, error } = await this.supabaseService.track(
+      client.from('expenses').select('*').eq('shop_id', shopId).gte('date', start).lte('date', end).order('date', { ascending: false })
     );
-    return result.success ? result.data : [];
+    if (error) return [];
+    return data as Expense[];
   }
 
   async addExpense(expense: Expense): Promise<boolean> {
-    const result = await this.db.query(
-      'INSERT INTO expenses (category, amount, description, date) VALUES (?, ?, ?, ?)',
-      [expense.category, expense.amount, expense.description || null, expense.date]
+    const shopId = this.getShopId();
+    if (!shopId) return false;
+    const client = this.supabaseService.getClient();
+    const { error } = await this.supabaseService.track(
+      client.from('expenses').insert({
+        shop_id: shopId,
+        category: expense.category,
+        amount: expense.amount,
+        description: expense.description || null,
+        date: expense.date
+      })
     );
-    return result.success;
+    return !error;
   }
 
   async updateExpense(id: number, expense: Expense): Promise<boolean> {
-    const result = await this.db.query(
-      'UPDATE expenses SET category = ?, amount = ?, description = ?, date = ? WHERE id = ?',
-      [expense.category, expense.amount, expense.description || null, expense.date, id]
+    const shopId = this.getShopId();
+    if (!shopId) return false;
+    const client = this.supabaseService.getClient();
+    const { error } = await this.supabaseService.track(
+      client.from('expenses').update({
+        category: expense.category,
+        amount: expense.amount,
+        description: expense.description || null,
+        date: expense.date
+      }).eq('shop_id', shopId).eq('id', id)
     );
-    return result.success;
+    return !error;
   }
 
   async deleteExpense(id: number): Promise<boolean> {
-    const result = await this.db.query('DELETE FROM expenses WHERE id = ?', [id]);
-    return result.success;
+    const shopId = this.getShopId();
+    if (!shopId) return false;
+    const client = this.supabaseService.getClient();
+    const { error } = await this.supabaseService.track(
+      client.from('expenses').delete().eq('shop_id', shopId).eq('id', id)
+    );
+    return !error;
   }
 
   async getTotalExpensesByDate(date: string): Promise<number> {
-    const result = await this.db.query(
-      'SELECT COALESCE(SUM(amount), 0) as total FROM expenses WHERE date = ?',
-      [date]
+    const shopId = this.getShopId();
+    if (!shopId) return 0;
+    const client = this.supabaseService.getClient();
+    const { data, error } = await this.supabaseService.track(
+      client.from('expenses').select('amount').eq('shop_id', shopId).eq('date', date)
     );
-    return result.success && result.data.length > 0 ? result.data[0].total : 0;
+    if (error || !data) return 0;
+    return data.reduce((sum: number, row: any) => sum + (row.amount || 0), 0);
   }
 
   async getTotalExpensesByMonth(year: number, month: number): Promise<number> {
-    const result = await this.db.query(
-      `SELECT COALESCE(SUM(amount), 0) as total FROM expenses 
-       WHERE strftime('%Y', date) = ? AND strftime('%m', date) = ?`,
-      [year.toString(), month.toString().padStart(2, '0')]
+    const shopId = this.getShopId();
+    if (!shopId) return 0;
+    const start = `${year}-${String(month).padStart(2, '0')}-01`;
+    const end = `${year}-${String(month).padStart(2, '0')}-31`;
+    const client = this.supabaseService.getClient();
+    const { data, error } = await this.supabaseService.track(
+      client.from('expenses').select('amount').eq('shop_id', shopId).gte('date', start).lte('date', end)
     );
-    return result.success && result.data.length > 0 ? result.data[0].total : 0;
+    if (error || !data) return 0;
+    return data.reduce((sum: number, row: any) => sum + (row.amount || 0), 0);
   }
 }
 
