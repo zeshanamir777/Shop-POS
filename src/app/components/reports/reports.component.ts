@@ -17,7 +17,7 @@ export class ReportsComponent implements OnInit {
   bestSelling: any[] = [];
   deadStock: any[] = [];
   lowStock: any[] = [];
-  selectedDate = new Date().toISOString().split('T')[0];
+  selectedDate = this.getLocalDateString();
   selectedYear = new Date().getFullYear();
   selectedMonth = new Date().getMonth() + 1;
   loading = false;
@@ -91,5 +91,11 @@ export class ReportsComponent implements OnInit {
 
   formatCurrency(amount: number): string {
     return `PKR ${amount.toLocaleString('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+
+  private getLocalDateString(): string {
+    const now = new Date();
+    const offsetMs = now.getTimezoneOffset() * 60000;
+    return new Date(now.getTime() - offsetMs).toISOString().slice(0, 10);
   }
 }

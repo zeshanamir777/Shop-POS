@@ -19,12 +19,14 @@ export class SettingsService {
     const shopId = this.getShopId();
     if (!shopId) return null;
     const client = this.supabaseService.getClient();
-    const { data, error } = await client
-      .from('settings')
-      .select('value')
-      .eq('shop_id', shopId)
-      .eq('key', key)
-      .single();
+    const { data, error } = await this.supabaseService.track(
+      client
+        .from('settings')
+        .select('value')
+        .eq('shop_id', shopId)
+        .eq('key', key)
+        .single()
+    );
     if (error) return null;
     return data?.value ?? null;
   }
@@ -33,11 +35,13 @@ export class SettingsService {
     const shopId = this.getShopId();
     if (!shopId) return false;
     const client = this.supabaseService.getClient();
-    const { error } = await client.from('settings').upsert({
-      shop_id: shopId,
-      key,
-      value
-    }, { onConflict: 'shop_id,key' });
+    const { error } = await this.supabaseService.track(
+      client.from('settings').upsert({
+        shop_id: shopId,
+        key,
+        value
+      }, { onConflict: 'shop_id,key' })
+    );
     return !error;
   }
 
@@ -45,10 +49,12 @@ export class SettingsService {
     const shopId = this.getShopId();
     if (!shopId) return {};
     const client = this.supabaseService.getClient();
-    const { data, error } = await client
-      .from('settings')
-      .select('key, value')
-      .eq('shop_id', shopId);
+    const { data, error } = await this.supabaseService.track(
+      client
+        .from('settings')
+        .select('key, value')
+        .eq('shop_id', shopId)
+    );
     if (error || !data) return {};
     const settings: Record<string, string> = {};
     data.forEach((row: any) => {

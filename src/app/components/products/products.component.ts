@@ -108,6 +108,10 @@ export class ProductsComponent implements OnInit {
       alert('Product name is required');
       return;
     }
+    if (this.selectedProduct.purchase_price <= 0 || this.selectedProduct.selling_price <= 0) {
+      alert('Prices must be greater than 0');
+      return;
+    }
 
     const success = await this.productService.updateProduct(this.selectedProduct.id!, this.selectedProduct);
     if (success) {

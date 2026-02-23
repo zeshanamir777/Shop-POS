@@ -23,4 +23,12 @@ export class PinResetService {
   async verifyOtp(email: string, code: string): Promise<{ success: boolean; error?: string }> {
     return this.post('/otp/verify', { email, code });
   }
+
+  async resetAdminPassword(
+    email: string,
+    code: string,
+    newPassword: string
+  ): Promise<{ success: boolean; error?: string }> {
+    return this.post('/admin/reset-password', { email, code, newPassword });
+  }
 }

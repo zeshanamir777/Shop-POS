@@ -7,6 +7,7 @@ declare global {
       dbQuery: (query: string, params?: any[]) => Promise<any>;
       dbExec: (query: string) => Promise<any>;
       backupDatabase: () => Promise<any>;
+      backupCsv: () => Promise<any>;
       restoreDatabase: (path: string) => Promise<any>;
     };
   }
@@ -64,6 +65,18 @@ export class DatabaseService {
     this.loadingService.start();
     try {
       return await window.electronAPI!.backupDatabase();
+    } finally {
+      this.loadingService.stop();
+    }
+  }
+
+  async backupCsv(): Promise<any> {
+    if (!this.isElectron) {
+      throw new Error('Database service only works in Electron environment');
+    }
+    this.loadingService.start();
+    try {
+      return await window.electronAPI!.backupCsv();
     } finally {
       this.loadingService.stop();
     }

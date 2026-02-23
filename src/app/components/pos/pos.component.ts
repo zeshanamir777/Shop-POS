@@ -156,11 +156,15 @@ export class PosComponent implements OnInit {
   }
 
   get total(): number {
-    return this.subtotal - this.discount;
+    return Math.max(0, this.subtotal - this.validDiscount);
   }
 
   get profit(): number {
     return this.cart.reduce((sum, item) => sum + item.profit, 0);
+  }
+
+  private get validDiscount(): number {
+    return Math.max(0, Number(this.discount) || 0);
   }
 
   async addCustomer() {
@@ -206,7 +210,7 @@ export class PosComponent implements OnInit {
         invoice_number: invoiceNumber,
         customer_id: this.selectedCustomer?.id || null,
         total_amount: this.total,
-        discount: this.discount,
+        discount: this.validDiscount,
         payment_method: this.paymentMethod,
         profit: this.profit
       };

@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { ShopService } from './shop.service';
 import { Sale, SaleItem, CartItem } from '../models/sale.model';
+import { getLocalTimestamp } from '../utils/datetime.util';
 
 @Injectable({
   providedIn: 'root'
@@ -21,6 +22,7 @@ export class SaleService {
       const shopId = this.getShopId();
       if (!shopId) return false;
       const client = this.supabaseService.getClient();
+      const now = getLocalTimestamp();
 
       const { data: saleData, error: saleError } = await this.supabaseService.track(
         client
@@ -32,7 +34,8 @@ export class SaleService {
             total_amount: sale.total_amount,
             discount: sale.discount || 0,
             payment_method: sale.payment_method,
-            profit: sale.profit || 0
+            profit: sale.profit || 0,
+            created_at: now
           })
           .select('id')
           .single()
@@ -48,7 +51,8 @@ export class SaleService {
         quantity: item.quantity,
         price: item.price,
         total: item.total,
-        profit: item.profit || 0
+        profit: item.profit || 0,
+        created_at: now
       }));
 
       const { error: itemsError } = await this.supabaseService.track(
@@ -63,7 +67,7 @@ export class SaleService {
         if (prodError || !prod) continue;
         const newQty = (prod.stock_quantity || 0) - item.quantity;
         await this.supabaseService.track(
-          client.from('products').update({ stock_quantity: newQty }).eq('shop_id', shopId).eq('id', item.product_id)
+          client.from('products').update({ stock_quantity: newQty, updated_at: getLocalTimestamp() }).eq('shop_id', shopId).eq('id', item.product_id)
         );
       }
 

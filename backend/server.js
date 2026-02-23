@@ -129,6 +129,22 @@ function generateCode() {
   return Math.floor(100000 + Math.random() * 900000).toString();
 }
 
+async function getAuthUserByEmail(email) {
+  if (!supabaseAdmin) return null;
+  let page = 1;
+  while (page <= 10) {
+    const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 200 });
+    if (error || !data || !data.users) {
+      return null;
+    }
+    const found = data.users.find(u => (u.email || '').toLowerCase() === email.toLowerCase());
+    if (found) return found;
+    if (data.users.length < 200) break;
+    page += 1;
+  }
+  return null;
+}
+
 app.post('/otp/request', async (req, res) => {
   try {
     validateConfig();
@@ -193,6 +209,54 @@ app.post('/otp/verify', (req, res) => {
   return res.json({ success: true });
 });
 
+app.post('/admin/reset-password', async (req, res) => {
+  try {
+    if (!supabaseAdmin) {
+      return res.status(500).json({ success: false, error: 'Supabase admin not configured.' });
+    }
+    const email = (req.body.email || '').trim().toLowerCase();
+    const code = (req.body.code || '').trim();
+    const newPassword = (req.body.newPassword || '').trim();
+
+    if (email !== ADMIN_EMAIL) {
+      return res.status(403).json({ success: false, error: 'Email not allowed.' });
+    }
+    if (!newPassword || newPassword.length < 8) {
+      return res.status(400).json({ success: false, error: 'Password must be at least 8 characters.' });
+    }
+    if (!otpState.code || Date.now() > otpState.expiresAt) {
+      otpState = { code: null, expiresAt: 0, lastSentAt: otpState.lastSentAt, attempts: 0 };
+      return res.status(400).json({ success: false, error: 'Code expired.' });
+    }
+    if (otpState.attempts >= MAX_ATTEMPTS) {
+      otpState = { code: null, expiresAt: 0, lastSentAt: otpState.lastSentAt, attempts: 0 };
+      return res.status(429).json({ success: false, error: 'Too many attempts.' });
+    }
+    if (code !== otpState.code) {
+      otpState.attempts += 1;
+      return res.status(400).json({ success: false, error: 'Invalid code.' });
+    }
+
+    const adminUser = await getAuthUserByEmail(email);
+    if (!adminUser) {
+      return res.status(404).json({ success: false, error: 'Admin user not found.' });
+    }
+
+    const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(adminUser.id, {
+      password: newPassword
+    });
+    if (updateError) {
+      return res.status(400).json({ success: false, error: updateError.message });
+    }
+
+    otpState = { code: null, expiresAt: 0, lastSentAt: otpState.lastSentAt, attempts: 0 };
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('Reset password error:', error);
+    return res.status(500).json({ success: false, error: 'Failed to reset password.' });
+  }
+});
+
 app.post('/admin/create-user', requireShopAdmin, async (req, res) => {
   try {
     if (!supabaseAdmin) {
@@ -223,6 +287,28 @@ app.post('/admin/create-user', requireShopAdmin, async (req, res) => {
   } catch (error) {
     console.error('Create user error:', error);
     return res.status(500).json({ success: false, error: 'Failed to create user.' });
+  }
+});
+
+app.post('/admin/list-users', requireShopAdmin, async (req, res) => {
+  try {
+    if (!supabaseAdmin) {
+      return res.status(500).json({ success: false, error: 'Supabase admin not configured.' });
+    }
+    const { shopId } = req.body;
+    const { data, error } = await supabaseAdmin
+      .from('shop_users')
+      .select('user_id, role, email')
+      .eq('shop_id', shopId)
+      .order('created_at', { ascending: true });
+
+    if (error) {
+      return res.status(400).json({ success: false, error: error.message });
+    }
+    return res.json({ success: true, data: data || [] });
+  } catch (error) {
+    console.error('List users error:', error);
+    return res.status(500).json({ success: false, error: 'Failed to load users.' });
   }
 });
 

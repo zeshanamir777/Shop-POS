@@ -271,6 +271,20 @@ export class SettingsComponent implements OnInit {
     }
   }
 
+  async backupCsvData() {
+    try {
+      const result = await this.databaseService.backupCsv();
+      if (result.success) {
+        alert(`CSV backup created successfully!\nLocation: ${result.path}`);
+      } else {
+        alert(`Failed to create CSV backup${result.error ? `: ${result.error}` : ''}`);
+      }
+    } catch (error) {
+      console.error('Error creating CSV backup:', error);
+      alert('Failed to create CSV backup');
+    }
+  }
+
   async resetData() {
     if (!confirm('Are you sure you want to reset all data? This action cannot be undone!')) {
       return;

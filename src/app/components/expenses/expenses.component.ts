@@ -24,7 +24,7 @@ export class ExpensesComponent implements OnInit {
     category: '',
     amount: 0,
     description: '',
-    date: new Date().toISOString().split('T')[0]
+    date: this.getLocalDateString()
   };
 
   categories = ['Rent', 'Electricity', 'Salaries', 'Internet', 'Misc'];
@@ -64,7 +64,7 @@ export class ExpensesComponent implements OnInit {
       category: '',
       amount: 0,
       description: '',
-      date: new Date().toISOString().split('T')[0]
+      date: this.getLocalDateString()
     };
     this.showAddModal = true;
   }
@@ -99,6 +99,10 @@ export class ExpensesComponent implements OnInit {
       alert('Category is required');
       return;
     }
+    if (this.selectedExpense.amount <= 0) {
+      alert('Amount must be greater than 0');
+      return;
+    }
 
     const success = await this.expenseService.updateExpense(
       this.selectedExpense.id!,
@@ -126,5 +130,11 @@ export class ExpensesComponent implements OnInit {
 
   formatCurrency(amount: number): string {
     return `PKR ${amount.toLocaleString('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+
+  private getLocalDateString(): string {
+    const now = new Date();
+    const offsetMs = now.getTimezoneOffset() * 60000;
+    return new Date(now.getTime() - offsetMs).toISOString().slice(0, 10);
   }
 }

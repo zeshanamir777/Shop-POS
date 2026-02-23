@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { ShopService } from './shop.service';
 import { Product } from '../models/product.model';
+import { getLocalTimestamp } from '../utils/datetime.util';
 
 @Injectable({
   providedIn: 'root'
@@ -53,6 +54,7 @@ export class ProductService {
     const shopId = this.getShopId();
     if (!shopId) return false;
     const client = this.supabaseService.getClient();
+    const now = getLocalTimestamp();
     const { error } = await this.supabaseService.track(
       client.from('products').insert({
         shop_id: shopId,
@@ -62,7 +64,9 @@ export class ProductService {
         purchase_price: product.purchase_price,
         selling_price: product.selling_price,
         stock_quantity: product.stock_quantity || 0,
-        barcode: product.barcode || null
+        barcode: product.barcode || null,
+        created_at: now,
+        updated_at: now
       })
     );
     return !error;
@@ -72,6 +76,7 @@ export class ProductService {
     const shopId = this.getShopId();
     if (!shopId) return false;
     const client = this.supabaseService.getClient();
+    const now = getLocalTimestamp();
     const { error } = await this.supabaseService.track(
       client.from('products').update({
         name: product.name,
@@ -80,7 +85,8 @@ export class ProductService {
         purchase_price: product.purchase_price,
         selling_price: product.selling_price,
         stock_quantity: product.stock_quantity,
-        barcode: product.barcode || null
+        barcode: product.barcode || null,
+        updated_at: now
       }).eq('shop_id', shopId).eq('id', id)
     );
     return !error;
@@ -105,8 +111,9 @@ export class ProductService {
     );
     if (error || !data) return false;
     const newQty = (data.stock_quantity || 0) - quantity;
+    const now = getLocalTimestamp();
     const { error: updateError } = await this.supabaseService.track(
-      client.from('products').update({ stock_quantity: newQty }).eq('shop_id', shopId).eq('id', id)
+      client.from('products').update({ stock_quantity: newQty, updated_at: now }).eq('shop_id', shopId).eq('id', id)
     );
     return !updateError;
   }

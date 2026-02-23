@@ -31,7 +31,7 @@ export class InvoicesComponent implements OnInit {
   ) {}
 
   async ngOnInit() {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = this.getLocalDateString();
     this.startDate = today;
     this.endDate = today;
     await this.loadShopSettings();
@@ -89,5 +89,11 @@ export class InvoicesComponent implements OnInit {
 
   printInvoice() {
     window.print();
+  }
+
+  private getLocalDateString(): string {
+    const now = new Date();
+    const offsetMs = now.getTimezoneOffset() * 60000;
+    return new Date(now.getTime() - offsetMs).toISOString().slice(0, 10);
   }
 }

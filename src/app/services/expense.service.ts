@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { ShopService } from './shop.service';
 import { Expense } from '../models/expense.model';
+import { getLocalTimestamp } from '../utils/datetime.util';
 
 @Injectable({
   providedIn: 'root'
@@ -55,13 +56,15 @@ export class ExpenseService {
     const shopId = this.getShopId();
     if (!shopId) return false;
     const client = this.supabaseService.getClient();
+    const now = getLocalTimestamp();
     const { error } = await this.supabaseService.track(
       client.from('expenses').insert({
         shop_id: shopId,
         category: expense.category,
         amount: expense.amount,
         description: expense.description || null,
-        date: expense.date
+        date: expense.date,
+        created_at: now
       })
     );
     return !error;

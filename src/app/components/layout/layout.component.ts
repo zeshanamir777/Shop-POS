@@ -83,8 +83,11 @@ export class LayoutComponent {
     this.isCollapsed = !this.isCollapsed;
   }
 
-    onShopChange(shopId: string) {
+  onShopChange(shopId: string) {
     this.shopService.setActiveShop(shopId);
+    this.router.navigate(['/dashboard'], {
+      queryParams: { shop: shopId, t: Date.now() }
+    });
   }
 
   private updateMenu() {

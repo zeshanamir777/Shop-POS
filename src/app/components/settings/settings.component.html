@@ -105,7 +105,7 @@
     </div>
 
     <!-- Tax Settings -->
-    <div class="bg-white rounded-xl shadow p-6">
+    <!-- <div class="bg-white rounded-xl shadow p-6">
       <h2 class="text-xl font-bold text-gray-900 mb-6">Tax Settings</h2>
       <div class="space-y-4">
         <div class="flex items-center">
@@ -132,20 +132,26 @@
           />
         </div>
       </div>
-    </div>
+    </div> -->
 
     <!-- Backup & Restore -->
     <div class="bg-white rounded-xl shadow p-6">
       <h2 class="text-xl font-bold text-gray-900 mb-6">Backup & Restore</h2>
       <div class="space-y-4">
-        <button
+        <!-- <button
           (click)="backupDatabase()"
           class="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-semibold"
         >
           Backup Database
+        </button> -->
+        <button
+          (click)="backupCsvData()"
+          class="px-6 py-3 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition font-semibold"
+        >
+          Export All Data as CSV
         </button>
         <p class="text-sm text-gray-600">
-          Create a backup of your database. Backups are saved in the app's data directory.
+          Create a backup of your database or export all key tables as CSV files. Files are saved in the app data directory.
         </p>
       </div>
     </div>

@@ -2,6 +2,9 @@ const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const initSqlJs = require('sql.js');
 const fs = require('fs');
+// Stability guard for systems/drivers where Chromium GPU process crashes
+app.disableHardwareAcceleration();
+app.commandLine.appendSwitch('disable-gpu');
 
 // Ignore EPIPE on closed stdout/stderr (Electron can detach console on Windows)
 if (process.stdout && process.stdout.on) {
@@ -257,6 +260,39 @@ function saveDatabase() {
   }
 }
 
+function escapeCsvValue(value) {
+  if (value === null || value === undefined) return '';
+  const stringValue = String(value);
+  if (stringValue.includes('"') || stringValue.includes(',') || stringValue.includes('\n')) {
+    return `"${stringValue.replace(/"/g, '""')}"`;
+  }
+  return stringValue;
+}
+
+function exportTableToCsv(tableName, outputPath) {
+  const stmt = db.prepare(`SELECT * FROM ${tableName}`);
+  const rows = [];
+  while (stmt.step()) {
+    rows.push(stmt.getAsObject());
+  }
+  stmt.free();
+
+  if (rows.length === 0) {
+    fs.writeFileSync(outputPath, '');
+    return;
+  }
+
+  const headers = Object.keys(rows[0]);
+  const csvLines = [headers.join(',')];
+
+  for (const row of rows) {
+    const values = headers.map((header) => escapeCsvValue(row[header]));
+    csvLines.push(values.join(','));
+  }
+
+  fs.writeFileSync(outputPath, csvLines.join('\n'), 'utf8');
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1400,
@@ -450,6 +486,27 @@ ipcMain.handle('backup-database', async () => {
     const backupPath = path.join(userDataPath, `backup_${Date.now()}.db`);
     fs.copyFileSync(dbPath, backupPath);
     return { success: true, path: backupPath };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+});
+
+ipcMain.handle('backup-csv', async () => {
+  try {
+    if (!db || !dbInitialized) {
+      return { success: false, error: 'Database not initialized. Please wait and try again.' };
+    }
+    const userDataPath = app.getPath('userData');
+    const folderPath = path.join(userDataPath, `backup_csv_${Date.now()}`);
+    fs.mkdirSync(folderPath, { recursive: true });
+
+    const tables = ['users', 'products', 'customers', 'sales', 'sale_items', 'expenses', 'settings'];
+    for (const tableName of tables) {
+      const filePath = path.join(folderPath, `${tableName}.csv`);
+      exportTableToCsv(tableName, filePath);
+    }
+
+    return { success: true, path: folderPath, files: tables.map((name) => `${name}.csv`) };
   } catch (error) {
     return { success: false, error: error.message };
   }

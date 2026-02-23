@@ -80,16 +80,22 @@ export class AuthService {
 
   async getUsers(shopId: string): Promise<any[]> {
     try {
-      const client = this.supabaseService.getClient();
-      const { data, error } = await client
-        .from('shop_users')
-        .select('user_id, role, email')
-        .eq('shop_id', shopId);
-      if (error) {
-        console.error('Get users error:', error);
+      const token = await this.getAccessToken();
+      if (!token) return [];
+      const response = await fetch(`${this.backendUrl}/admin/list-users`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ shopId })
+      });
+      const result = await response.json();
+      if (!result.success) {
+        console.error('Get users error:', result.error);
         return [];
       }
-      return (data || []).map((row: any) => ({
+      return (result.data || []).map((row: any) => ({
         id: row.user_id,
         username: row.email || 'User',
         role: row.role
