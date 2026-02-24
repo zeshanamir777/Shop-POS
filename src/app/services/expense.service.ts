@@ -43,10 +43,11 @@ export class ExpenseService {
     const shopId = this.getShopId();
     if (!shopId) return [];
     const start = `${year}-${String(month).padStart(2, '0')}-01`;
-    const end = `${year}-${String(month).padStart(2, '0')}-31`;
+    const nextMonth = new Date(year, month, 1);
+    const endExclusive = `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, '0')}-01`;
     const client = this.supabaseService.getClient();
     const { data, error } = await this.supabaseService.track(
-      client.from('expenses').select('*').eq('shop_id', shopId).gte('date', start).lte('date', end).order('date', { ascending: false })
+      client.from('expenses').select('*').eq('shop_id', shopId).gte('date', start).lt('date', endExclusive).order('date', { ascending: false })
     );
     if (error) return [];
     return data as Expense[];
@@ -110,10 +111,11 @@ export class ExpenseService {
     const shopId = this.getShopId();
     if (!shopId) return 0;
     const start = `${year}-${String(month).padStart(2, '0')}-01`;
-    const end = `${year}-${String(month).padStart(2, '0')}-31`;
+    const nextMonth = new Date(year, month, 1);
+    const endExclusive = `${nextMonth.getFullYear()}-${String(nextMonth.getMonth() + 1).padStart(2, '0')}-01`;
     const client = this.supabaseService.getClient();
     const { data, error } = await this.supabaseService.track(
-      client.from('expenses').select('amount').eq('shop_id', shopId).gte('date', start).lte('date', end)
+      client.from('expenses').select('amount').eq('shop_id', shopId).gte('date', start).lt('date', endExclusive)
     );
     if (error || !data) return 0;
     return data.reduce((sum: number, row: any) => sum + (row.amount || 0), 0);

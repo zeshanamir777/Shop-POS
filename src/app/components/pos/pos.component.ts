@@ -156,15 +156,17 @@ export class PosComponent implements OnInit {
   }
 
   get total(): number {
-    return Math.max(0, this.subtotal - this.validDiscount);
+    return this.subtotal - this.validDiscount;
   }
 
   get profit(): number {
-    return this.cart.reduce((sum, item) => sum + item.profit, 0);
+    const grossProfit = this.cart.reduce((sum, item) => sum + item.profit, 0);
+    return grossProfit - this.validDiscount;
   }
 
   private get validDiscount(): number {
-    return Math.max(0, Number(this.discount) || 0);
+    const discount = Math.max(0, Number(this.discount) || 0);
+    return Math.min(discount, this.subtotal);
   }
 
   async addCustomer() {
@@ -215,13 +217,7 @@ export class PosComponent implements OnInit {
         profit: this.profit
       };
 
-      const saleItems = this.cart.map(item => ({
-        product_id: item.product.id!,
-        quantity: item.quantity,
-        price: item.price,
-        total: item.total,
-        profit: item.profit
-      }));
+      const saleItems = this.buildSaleItemsWithDiscount();
 
       const success = await this.saleService.createSale(sale, saleItems);
 
@@ -257,5 +253,36 @@ export class PosComponent implements OnInit {
 
   formatCurrency(amount: number): string {
     return `PKR ${amount.toLocaleString('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+
+  private buildSaleItemsWithDiscount() {
+    const subtotal = this.subtotal;
+    const discount = this.validDiscount;
+    const lastIndex = this.cart.length - 1;
+    let allocatedDiscount = 0;
+
+    return this.cart.map((item, index) => {
+      let itemDiscount = 0;
+      if (discount > 0 && subtotal > 0) {
+        if (index === lastIndex) {
+          itemDiscount = discount - allocatedDiscount;
+        } else {
+          itemDiscount = Number(((item.total / subtotal) * discount).toFixed(2));
+          allocatedDiscount += itemDiscount;
+        }
+      }
+
+      const discountedTotal = Number((item.total - itemDiscount).toFixed(2));
+      const costTotal = Number((item.product.purchase_price * item.quantity).toFixed(2));
+      const discountedProfit = Number((discountedTotal - costTotal).toFixed(2));
+
+      return {
+        product_id: item.product.id!,
+        quantity: item.quantity,
+        price: item.price,
+        total: discountedTotal,
+        profit: discountedProfit
+      };
+    });
   }
 }

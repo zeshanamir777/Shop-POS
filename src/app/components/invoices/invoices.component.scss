@@ -146,9 +146,52 @@
   color: #fff;
   padding: 16px 32px;
   font-size: 12px;
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  align-items: flex-start;
 }
 
 .footer-title {
   font-weight: 700;
   margin-bottom: 4px;
+}
+
+.footer-column {
+  flex: 1;
+}
+
+.footer-policy {
+  text-align: right;
+}
+
+@media (max-width: 640px) {
+  .invoice-footer {
+    flex-direction: column;
+  }
+
+  .footer-policy {
+    text-align: left;
+  }
+}
+
+@media print {
+  .invoice-card {
+    border-color: #e5e5e5 !important;
+  }
+
+  .invoice-header,
+  .invoice-footer,
+  .invoice-label {
+    background: #c62828 !important;
+    color: #fff !important;
+  }
+
+  .invoice-title {
+    color: #fff !important;
+  }
+
+  .invoice-logo img {
+    filter: brightness(0) invert(1) !important;
+  }
 }

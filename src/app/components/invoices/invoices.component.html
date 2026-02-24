@@ -141,9 +141,16 @@
       </div>
 
       <div class="invoice-footer">
-        <div class="footer-title">SHOP DETAILS:</div>
-        <div>{{ shopAddress || 'Address not set' }}</div>
-        <div>Phone: {{ shopPhone || 'Not set' }}</div>
+        <div class="footer-column">
+          <div class="footer-title">SHOP DETAILS:</div>
+          <div>{{ shopAddress || 'Address not set' }}</div>
+          <div>Phone: {{ shopPhone || 'Not set' }}</div>
+        </div>
+        <div class="footer-column footer-policy">
+          <div class="footer-title">CUSTOMER SATISFACTION POLICY:</div>
+          <div>Change-of-Mind Returns Subject to 20% Deduction.</div>
+          <div>Manufacturing Faults Covered with Full Refund or Free Repair.</div>
+        </div>
       </div>
     </div>
 

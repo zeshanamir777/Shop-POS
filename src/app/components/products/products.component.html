@@ -141,7 +141,8 @@
         <input
           type="number"
           [(ngModel)]="newProduct.purchase_price"
-          
+          step="0.01"
+          class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
           placeholder="0.00"
         />
       </div>
@@ -150,7 +151,8 @@
         <input
           type="number"
           [(ngModel)]="newProduct.selling_price"
-          
+          step="0.01"
+          class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
           placeholder="0.00"
         />
       </div>
@@ -159,7 +161,7 @@
         <input
           type="number"
           [(ngModel)]="newProduct.stock_quantity"
-          
+          class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
           placeholder="0"
         />
       </div>
@@ -234,7 +236,8 @@
         <input
           type="number"
           [(ngModel)]="selectedProduct.purchase_price"
-          
+          step="0.01"
+          class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
         />
       </div>
       <div>
@@ -242,7 +245,8 @@
         <input
           type="number"
           [(ngModel)]="selectedProduct.selling_price"
-          
+          step="0.01"
+          class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
         />
       </div>
       <div>
@@ -250,7 +254,7 @@
         <input
           type="number"
           [(ngModel)]="selectedProduct.stock_quantity"
-          
+          class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none"
         />
       </div>
     </div>

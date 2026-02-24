@@ -14,6 +14,7 @@ import { ShopService } from '../../services/shop.service';
   styleUrl: './settings.component.scss'
 })
 export class SettingsComponent implements OnInit {
+  activeSection: 'shop-management' | 'shop-info' | 'backup' | 'users' = 'shop-management';
   shopName = '';
   shopAddress = '';
   shopPhone = '';
@@ -46,6 +47,10 @@ export class SettingsComponent implements OnInit {
     private authService: AuthService,
     private shopService: ShopService
   ) {}
+
+  setActiveSection(section: 'shop-management' | 'shop-info' | 'backup' | 'users') {
+    this.activeSection = section;
+  }
 
   async ngOnInit() {
     await this.loadSettings();

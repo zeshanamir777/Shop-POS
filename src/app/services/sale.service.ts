@@ -109,8 +109,8 @@ export class SaleService {
   async getSalesByMonth(year: number, month: number): Promise<Sale[]> {
     const shopId = this.getShopId();
     if (!shopId) return [];
-    const start = `${year}-${String(month).padStart(2, '0')}-01T00:00:00`;
-    const end = `${year}-${String(month).padStart(2, '0')}-31T23:59:59`;
+    const start = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0)).toISOString();
+    const nextMonthStart = new Date(Date.UTC(year, month, 1, 0, 0, 0)).toISOString();
     const client = this.supabaseService.getClient();
     const { data, error } = await this.supabaseService.track(
       client
@@ -118,7 +118,7 @@ export class SaleService {
         .select('*')
         .eq('shop_id', shopId)
         .gte('created_at', start)
-        .lte('created_at', end)
+        .lt('created_at', nextMonthStart)
         .order('created_at', { ascending: false })
     );
     if (error) return [];
